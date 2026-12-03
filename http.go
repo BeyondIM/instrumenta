@@ -134,6 +134,16 @@ type CookieDeduplicateTransport struct {
   DefaultTimeout time.Duration
 }
 
+func (t *CookieDeduplicateTransport) CloseIdleConnections() {
+  rt := t.Transport
+  if rt == nil {
+    rt = http.DefaultTransport
+  }
+  if tr, ok := rt.(interface{ CloseIdleConnections() }); ok {
+    tr.CloseIdleConnections()
+  }
+}
+
 type cookieEntry struct {
   key   string
   val   string
@@ -715,6 +725,9 @@ func doWithRetry(
       return nil, nil, err
     }
     applyRequestMeta(req, header, host, contentType, forceContentType)
+    if attempt > 1 {
+      req.Close = true
+    }
 
     res, err := client.Do(req)
     if err != nil {
